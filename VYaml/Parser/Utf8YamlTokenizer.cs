@@ -1802,6 +1802,8 @@ namespace VYaml.Parser
                         return LineBreakState.CrLf;
                     }
                     Advance(1);
+                    mark.Line += 1;
+                    mark.Col = 0;
                     return LineBreakState.Cr;
                 case YamlCodes.Lf:
                     Advance(1);

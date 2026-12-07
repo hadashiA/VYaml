@@ -76,6 +76,20 @@ namespace VYaml.Tests.Parser
         }
 
         [Test]
+        public void StandaloneCr()
+        {
+            var parser = YamlParser.FromBytes("[a,\rb]"u8.ToArray());
+            parser.SkipAfter(ParseEventType.SequenceStart);
+            parser.Read();
+
+            Assert.That(parser.GetScalarAsString(), Is.EqualTo("b"));
+            var start = parser.CurrentEventStart;
+            var end = parser.CurrentEventEnd;
+            Assert.That((start.Position, start.Line, start.Col), Is.EqualTo((4, 2, 0)));
+            Assert.That((end.Position, end.Line, end.Col), Is.EqualTo((5, 2, 1)));
+        }
+
+        [Test]
         public void BomAndUtf8ByteColumns()
         {
             var parser = YamlParser.FromBytes("\uFEFFé: b\n"u8.ToArray());

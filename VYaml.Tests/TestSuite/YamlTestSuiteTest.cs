@@ -128,8 +128,8 @@ namespace VYaml.Tests.TestSuite
         }
 
         /// <summary>
-        /// Checks the line and the column of a mark against its position. The tokenizer counts a line at each LF and a
-        /// column for each byte. It counts no column for a byte order mark, so a source with a byte order mark is not checked.
+        /// Checks the line and the column of a mark against its position. The tokenizer counts a column for each byte and
+        /// no column for a byte order mark, so a source with a byte order mark is not checked.
         /// </summary>
         static void AssertLineAndColumn(byte[] source, Marker mark, string at)
         {
@@ -140,14 +140,22 @@ namespace VYaml.Tests.TestSuite
 
             var before = source.AsSpan(0, mark.Position);
             var line = 1;
-            foreach (var b in before)
+            var lineStart = 0;
+            for (var i = 0; i < before.Length; i++)
             {
-                if (b == (byte)'\n')
+                if (before[i] == (byte)'\r' && i + 1 < before.Length && before[i + 1] == (byte)'\n')
                 {
-                    line++;
+                    i++;
                 }
+                else if (before[i] is not ((byte)'\r' or (byte)'\n'))
+                {
+                    continue;
+                }
+
+                line++;
+                lineStart = i + 1;
             }
-            var column = before.Length - (before.LastIndexOf((byte)'\n') + 1);
+            var column = before.Length - lineStart;
             Assert.That((mark.Line, mark.Col), Is.EqualTo((line, column)), $"{at}: the line and column of {mark}");
         }
 
