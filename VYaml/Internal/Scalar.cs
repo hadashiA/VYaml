@@ -50,6 +50,10 @@ namespace VYaml.Parser
         public static readonly Scalar Null = new(0);
 
         public int Length { get; private set; }
+
+        // Where the scalar is in the source. The tokenizer sets these for scalar, anchor and alias tokens.
+        public Marker Start;
+        public Marker End;
         public TokenType Type { get; set; }
 
         byte[] buffer;
@@ -162,6 +166,8 @@ namespace VYaml.Parser
             var clone = ScalarPool.Shared.Rent();
             clone.Write(AsSpan());
             clone.Type = Type;
+            clone.Start = Start;
+            clone.End = End;
             return clone;
         }
 

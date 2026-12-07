@@ -91,6 +91,10 @@ namespace VYaml.Parser
             get => tokenizer.CurrentMark;
         }
 
+        public readonly Marker CurrentEventStart => currentEventStart;
+
+        public readonly Marker CurrentEventEnd => currentEventEnd;
+
         public bool End => CurrentEventType == ParseEventType.StreamEnd;
 
         /// <summary>
@@ -114,6 +118,8 @@ namespace VYaml.Parser
         }
 
         Utf8YamlTokenizer tokenizer;
+        Marker currentEventStart;
+        Marker currentEventEnd;
         ParseState currentState;
         Scalar? currentScalar;
         Tag? currentTag;
@@ -168,6 +174,8 @@ namespace VYaml.Parser
             tokenizer = new Utf8YamlTokenizer(ref source.tokenizer);
             currentState = source.currentState;
             CurrentEventType = source.CurrentEventType;
+            currentEventStart = source.currentEventStart;
+            currentEventEnd = source.currentEventEnd;
             UnityStrippedMark = source.UnityStrippedMark;
             lastAnchorId = source.lastAnchorId;
             maxDepth = source.maxDepth;
@@ -518,7 +526,10 @@ namespace VYaml.Parser
                 case TokenType.Alias:
                     PopState();
 
-                    var name = tokenizer.TakeCurrentTokenContent<Scalar>().ToString();  // TODO: Avoid `ToString`
+                    var aliasScalar = tokenizer.TakeCurrentTokenContent<Scalar>();
+                    currentEventStart = aliasScalar.Start;
+                    currentEventEnd = aliasScalar.End;
+                    var name = aliasScalar.ToString();  // TODO: Avoid `ToString`
                     tokenizer.Read();
 
                     if (anchors.TryGetValue(name, out var aliasId))
@@ -578,6 +589,8 @@ namespace VYaml.Parser
                 case TokenType.DoubleQuotedScaler:
                     PopState();
                     currentScalar = tokenizer.TakeCurrentTokenContent<Scalar>();
+                    currentEventStart = currentScalar.Start;
+                    currentEventEnd = currentScalar.End;
                     tokenizer.Read();
                     CurrentEventType = ParseEventType.Scalar;
                     break;

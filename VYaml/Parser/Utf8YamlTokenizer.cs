@@ -732,6 +732,7 @@ namespace VYaml.Parser
             simpleKeyAllowed = false;
 
             var scalar = ScalarPool.Shared.Rent();
+            scalar.Start = mark;
             Advance(1);
 
             while (YamlCodes.IsAlphaNumericDashOrUnderscore(currentCode))
@@ -761,6 +762,7 @@ namespace VYaml.Parser
                     "while scanning an anchor or alias, did not find expected alphabetic or numeric character");
             }
 
+            scalar.End = mark;
             tokens.Enqueue(alias
                 ? new Token(TokenType.Alias, scalar)
                 : new Token(TokenType.Anchor, scalar));
@@ -1015,6 +1017,8 @@ namespace VYaml.Parser
 
             lineBreaksBuffer.Clear();
 
+            scalar.Start = mark;
+            var end = mark;
             // skip '|' or '>'
             Advance(1);
 
@@ -1083,7 +1087,7 @@ namespace VYaml.Parser
             }
 
             // Scan the leading line breaks and determine the indentation level if needed.
-            ConsumeBlockScalarBreaks(ref blockIndent, ref lineBreaksBuffer);
+            ConsumeBlockScalarBreaks(ref blockIndent, ref lineBreaksBuffer, ref end);
 
             while (mark.Col == blockIndent)
             {
@@ -1108,6 +1112,7 @@ namespace VYaml.Parser
                 leadingBlank = YamlCodes.IsBlank(currentCode);
                 lineBreaksBuffer.Clear();
 
+                var lineStart = mark.Position;
                 while (!reader.End && !YamlCodes.IsLineBreak(currentCode))
                 {
                     scalar.Write(currentCode);
@@ -1116,6 +1121,7 @@ namespace VYaml.Parser
                 // break on EOF
                 if (reader.End)
                 {
+                    if (mark.Position > lineStart) end = mark;
                     // treat EOF as LF for chomping
                     leadingBreak = LineBreakState.Lf;
                     break;
@@ -1123,7 +1129,7 @@ namespace VYaml.Parser
 
                 leadingBreak = ConsumeLineBreaks();
                 // Eat the following indentation spaces and line breaks.
-                ConsumeBlockScalarBreaks(ref blockIndent, ref lineBreaksBuffer);
+                ConsumeBlockScalarBreaks(ref blockIndent, ref lineBreaksBuffer, ref end);
             }
 
             // Chomp the tail.
@@ -1137,12 +1143,14 @@ namespace VYaml.Parser
             }
 
             var tokenType = literal ? TokenType.LiteralScalar : TokenType.FoldedScalar;
+            scalar.End = end;
             tokens.Enqueue(new Token(tokenType, scalar));
         }
 
-        void ConsumeBlockScalarBreaks(ref int blockIndent, ref ExpandBuffer<byte> blockLineBreaks)
+        void ConsumeBlockScalarBreaks(ref int blockIndent, ref ExpandBuffer<byte> blockLineBreaks, ref Marker end)
         {
             var maxIndent = 0;
+            end = mark;
             while (true)
             {
                 // Bulk-skip indentation spaces, capped at blockIndent. The outer `while`
@@ -1202,6 +1210,7 @@ namespace VYaml.Parser
                         blockLineBreaks.Add(YamlCodes.Cr);
                         break;
                 }
+                end = mark;
             }
 
             if (blockIndent == 0)
@@ -1231,6 +1240,7 @@ namespace VYaml.Parser
             Span<byte> whitespaceBuffer = stackalloc byte[32];
             var whitespaceLength = 0;
 
+            scalar.Start = mark;
             // Eat the left quote
             Advance(1);
 
@@ -1514,6 +1524,7 @@ namespace VYaml.Parser
             // YAML allows the following value to be specified adjacent to the “:”.
             adjacentValueAllowedAt = mark.Position;
 
+            scalar.End = mark;
             tokens.Enqueue(new Token(singleQuote
                 ? TokenType.SingleQuotedScaler
                 : TokenType.DoubleQuotedScaler,
@@ -1533,6 +1544,8 @@ namespace VYaml.Parser
 
             Span<byte> whitespaceBuffer = stackalloc byte[16];
             var whitespaceLength = 0;
+            scalar.Start = mark;
+            var end = mark;
 
             while (true)
             {
@@ -1553,6 +1566,7 @@ namespace VYaml.Parser
                     break;
                 }
 
+                var runStart = mark.Position;
                 while (!reader.End && !YamlCodes.IsEmpty(currentCode))
                 {
                     if (currentCode == YamlCodes.MapValueIndent)
@@ -1622,6 +1636,8 @@ namespace VYaml.Parser
                     }
                 }
 
+                if (mark.Position > runStart) end = mark;
+
                 // is the end?
                 if (!YamlCodes.IsEmpty(currentCode))
                 {
@@ -1675,6 +1691,7 @@ namespace VYaml.Parser
             }
 
             simpleKeyAllowed = isLeadingBlanks;
+            scalar.End = end;
             tokens.Enqueue(new Token(TokenType.PlainScalar, scalar));
         }
 
