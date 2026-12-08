@@ -13,9 +13,6 @@ namespace VYaml.Tests.TestSuite
         public static readonly IReadOnlyDictionary<string, string> Skipped = new Dictionary<string, string>
         {
             ["2SXE"] = "scalar value mismatch",
-            ["3RLN/01"] = "VYaml rejects spec-valid input",
-            ["3RLN/04"] = "VYaml rejects spec-valid input",
-            ["3UYS"] = "VYaml rejects spec-valid input",
             ["4EJS"] = "VYaml accepts input the YAML 1.2 spec rejects",
             ["5TRB"] = "VYaml accepts input the YAML 1.2 spec rejects",
             ["6BCT"] = "scalar value mismatch",
@@ -31,8 +28,6 @@ namespace VYaml.Tests.TestSuite
             ["A2M4"] = "scalar value mismatch",
             ["CFD4"] = "VYaml rejects spec-valid input",
             ["CVW2"] = "VYaml accepts input the YAML 1.2 spec rejects",
-            ["DE56/02"] = "VYaml rejects spec-valid input",
-            ["DE56/03"] = "VYaml rejects spec-valid input",
             ["DK3J"] = "scalar value mismatch",
             ["DK95/00"] = "scalar value mismatch",
             ["DK95/01"] = "VYaml accepts input the YAML 1.2 spec rejects",
@@ -45,7 +40,6 @@ namespace VYaml.Tests.TestSuite
             ["H7J7"] = "VYaml accepts input the YAML 1.2 spec rejects",
             ["HRE5"] = "VYaml accepts input the YAML 1.2 spec rejects",
             ["HWV9"] = "event structure mismatch",
-            ["KH5V/01"] = "VYaml rejects spec-valid input",
             ["M7A3"] = "VYaml rejects spec-valid input",
             ["MUS6/00"] = "VYaml accepts input the YAML 1.2 spec rejects",
             ["MUS6/01"] = "VYaml accepts input the YAML 1.2 spec rejects",

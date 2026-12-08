@@ -776,6 +776,22 @@ namespace VYaml.Tests
         }
 
         [Test]
+        [TestCase("\"a\\/b\"", "a/b")]
+        [TestCase("\"http:\\/\\/example.com\\/\"", "http://example.com/")]
+        [TestCase("\"a\\\tb\"", "a\tb")]
+        [TestCase("\"a\\\t\"", "a\t")]
+        [TestCase("\"a\\\t  \n  b\"", "a\t b")]
+        [TestCase("\"a\n  \\\tb\"", "a \tb")]
+        public void DoubleQuotedSlashAndTabEscapes(string input, string value)
+        {
+            CreateTokenizer(input, out var tokenizer);
+            tokenizer.Read();
+            tokenizer.Read();
+            Assert.That(tokenizer.CurrentTokenType, Is.EqualTo(TokenType.DoubleQuotedScaler));
+            Assert.That(Scalar(ref tokenizer).ToString(), Is.EqualTo(value));
+        }
+
+        [Test]
         [Timeout(5000)]
         public void MappingKeyWithColonAtEof()
         {
