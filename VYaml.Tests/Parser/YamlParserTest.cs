@@ -345,6 +345,37 @@ namespace VYaml.Tests.Parser
             Assert.Throws<YamlParserException>(() => ReadToEnd(yaml));
         }
 
+        [Test]
+        [TestCase("[ : value ]", new[] { "+MAP", "", "value", "-MAP" })]
+        [TestCase("[: value]", new[] { "+MAP", "", "value", "-MAP" })]
+        [TestCase("[ ? : value ]", new[] { "+MAP", "", "value", "-MAP" })]
+        [TestCase("[ ? , a ]", new[] { "+MAP", "", "", "-MAP", "a" })]
+        [TestCase("[ ? ]", new[] { "+MAP", "", "", "-MAP" })]
+        [TestCase("[ {a: b}:c ]", new[] { "+MAP", "+MAP", "a", "b", "-MAP", "c", "-MAP" })]
+        [TestCase("[ [a]:b, c ]", new[] { "+MAP", "+SEQ", "a", "-SEQ", "b", "-MAP", "c" })]
+        public void FlowSequenceSinglePairEntries(string yaml, string[] expected)
+        {
+            // Single pairs inside a flow sequence may have an empty key, and a flow collection key
+            // may be followed by its value right after the ':'.
+            CreateParser(yaml, out var parser);
+            parser.SkipAfter(ParseEventType.SequenceStart);
+            var events = new List<string>();
+            var depth = 0;
+            while (parser.CurrentEventType != ParseEventType.SequenceEnd || depth > 0)
+            {
+                switch (parser.CurrentEventType)
+                {
+                    case ParseEventType.MappingStart: events.Add("+MAP"); break;
+                    case ParseEventType.MappingEnd: events.Add("-MAP"); break;
+                    case ParseEventType.SequenceStart: events.Add("+SEQ"); depth++; break;
+                    case ParseEventType.SequenceEnd: events.Add("-SEQ"); depth--; break;
+                    default: events.Add(parser.GetScalarAsString() ?? ""); break;
+                }
+                parser.Read();
+            }
+            Assert.That(events, Is.EqualTo(expected));
+        }
+
         static void ReadToEnd(string yaml, int? maxDepth = null)
         {
             CreateParser(yaml, out var parser);

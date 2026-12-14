@@ -783,6 +783,12 @@ namespace VYaml.Parser
                     CurrentEventType = ParseEventType.MappingStart;
                     break;
 
+                // A single pair with an empty implicit key (e.g. `[ : value ]`).
+                case TokenType.ValueStart:
+                    currentState = ParseState.FlowSequenceEntryMappingKey;
+                    CurrentEventType = ParseEventType.MappingStart;
+                    break;
+
                 default:
                     PushState(ParseState.FlowSequenceEntry);
                     ParseNode(false, false);
@@ -911,7 +917,7 @@ namespace VYaml.Parser
                 TokenType.FlowEntryStart or
                 TokenType.FlowSequenceEnd)
             {
-                tokenizer.Read();
+                // The key is empty. The KeyStart was already consumed, and the ':' is read as the value indicator.
                 currentState = ParseState.FlowSequenceEntryMappingValue;
                 EmptyScalar();
             }
