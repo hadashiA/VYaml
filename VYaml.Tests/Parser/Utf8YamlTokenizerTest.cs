@@ -792,6 +792,28 @@ namespace VYaml.Tests
         }
 
         [Test]
+        [TestCase("&a: key", TokenType.Anchor, "a:")]
+        [TestCase("*a:", TokenType.Alias, "a:")]
+        [TestCase("&an:chor value", TokenType.Anchor, "an:chor")]
+        [TestCase("&😁 value", TokenType.Anchor, "😁")]
+        [TestCase("&:@*!$\"<foo>: value", TokenType.Anchor, ":@*!$\"<foo>:")]
+        [TestCase("[*a, b]", TokenType.Alias, "a")]
+        [TestCase("{*a}", TokenType.Alias, "a")]
+        public void AnchorNameAcceptsAnyNonFlowIndicatorChar(string input, TokenType type, string name)
+        {
+            CreateTokenizer(input, out var tokenizer);
+            while (tokenizer.Read())
+            {
+                if (tokenizer.CurrentTokenType == type)
+                {
+                    Assert.That(Scalar(ref tokenizer).ToString(), Is.EqualTo(name));
+                    return;
+                }
+            }
+            Assert.Fail($"No {type} token found");
+        }
+
+        [Test]
         [Timeout(5000)]
         public void MappingKeyWithColonAtEof()
         {
