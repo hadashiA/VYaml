@@ -1311,6 +1311,7 @@ namespace VYaml.Parser
                                     scalar.Write((byte)'\b');
                                     break;
                                 case (byte)'t':
+                                case (byte)'\t':
                                     scalar.Write((byte)'\t');
                                     break;
                                 case (byte)'n':
@@ -1333,6 +1334,9 @@ namespace VYaml.Parser
                                     break;
                                 case (byte)'"':
                                     scalar.Write((byte)'"');
+                                    break;
+                                case (byte)'/':
+                                    scalar.Write((byte)'/');
                                     break;
                                 case (byte)'\'':
                                     scalar.Write((byte)'\'');
