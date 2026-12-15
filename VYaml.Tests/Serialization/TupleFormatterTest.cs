@@ -22,6 +22,16 @@ namespace VYaml.Tests.Serialization
         }
 
         [Test]
+        public void RoundTrip_TupleTypeAlias()
+        {
+            var yaml = Serialize(new WithTupleAlias { Id = 1, Pair = (2, "two") });
+            var result = Deserialize<WithTupleAlias>(yaml);
+
+            Assert.That(result.Id, Is.EqualTo(1));
+            Assert.That(result.Pair, Is.EqualTo((2, "two")));
+        }
+
+        [Test]
         public void Deserialize_TupleMember()
         {
             var result1 = Deserialize<WithTuple>(
