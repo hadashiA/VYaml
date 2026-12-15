@@ -744,7 +744,9 @@ namespace VYaml.Parser
             scalar.Start = mark;
             Advance(1);
 
-            while (YamlCodes.IsAlphaNumericDashOrUnderscore(currentCode))
+            // An anchor name runs until whitespace, a line break, a flow indicator or the end of input.
+            // Spec: https://yaml.org/spec/1.2.2/#rule-ns-anchor-name
+            while (!reader.End && YamlCodes.IsAnchorChar(currentCode))
             {
                 scalar.Write(currentCode);
                 Advance(1);
@@ -753,21 +755,6 @@ namespace VYaml.Parser
             if (scalar.Length <= 0)
             {
                 throw new YamlTokenizerException(mark,
-                    "while scanning an anchor or alias, did not find expected alphabetic or numeric character");
-            }
-
-            if (!YamlCodes.IsEmpty(currentCode) &&
-                !reader.End &&
-                currentCode != '?' &&
-                currentCode != ':' &&
-                currentCode != ',' &&
-                currentCode != ']' &&
-                currentCode != '}' &&
-                currentCode != '%' &&
-                currentCode != '@' &&
-                currentCode != '`')
-            {
-                throw new YamlTokenizerException(in mark,
                     "while scanning an anchor or alias, did not find expected alphabetic or numeric character");
             }
 

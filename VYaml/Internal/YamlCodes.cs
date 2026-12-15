@@ -110,6 +110,10 @@ namespace VYaml.Internal
         public static bool IsAlphaNumericDashOrUnderscore(byte code) =>
             IsNumber(code) || IsAlphabet(code) || code is (byte)'_' or (byte)'-';
 
+        // Spec: https://yaml.org/spec/1.2.2/#rule-ns-anchor-char
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static bool IsAnchorChar(byte code) => !IsEmpty(code) && !IsAnyFlowSymbol(code);
+
         // Spec: https://yaml.org/spec/1.2.2/#rule-ns-word-char
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool IsWordChar(byte code) =>
