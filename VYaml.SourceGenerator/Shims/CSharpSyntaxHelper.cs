@@ -95,6 +95,10 @@ namespace Microsoft.CodeAnalysis.DotnetRuntime.Extensions
                 if (global != usingDirective.GlobalKeyword.Kind() is SyntaxKind.GlobalKeyword)
                     continue;
 
+                // Aliases to tuples, arrays, nullable types etc. (`using Pair = (int, string);`) can never be attribute names.
+                if (usingDirective.Name is not (AliasQualifiedNameSyntax or QualifiedNameSyntax or SimpleNameSyntax))
+                    continue;
+
                 var aliasName = usingDirective.Alias.Name.Identifier.ValueText;
                 var symbolName = usingDirective.Name.GetUnqualifiedName().Identifier.ValueText;
                 aliases.Append((aliasName, symbolName));
