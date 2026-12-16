@@ -1792,7 +1792,6 @@ namespace VYaml.Tests.Parser
         }
 
         [Test]
-        [Ignore("")]
         public void Ex7_21_SinglePairImplicitEntries()
         {
             AssertParseEvents(SpecExamples.Ex7_21, new []
@@ -1819,6 +1818,7 @@ namespace VYaml.Tests.Parser
                 Expect(ParseEventType.Scalar, "like"),
                 Expect(ParseEventType.MappingEnd),
                 Expect(ParseEventType.Scalar, "adjacent"),
+                Expect(ParseEventType.MappingEnd),
                 Expect(ParseEventType.SequenceEnd),
                 Expect(ParseEventType.SequenceEnd),
                 Expect(ParseEventType.DocumentEnd),

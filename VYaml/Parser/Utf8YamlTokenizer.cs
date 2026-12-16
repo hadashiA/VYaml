@@ -655,6 +655,8 @@ namespace VYaml.Parser
             simpleKeyAllowed = false;
 
             Advance(1);
+            // A flow collection is JSON-like too, so a value may follow its ':' without a space (e.g. `[ {JSON: like}:adjacent ]`).
+            adjacentValueAllowedAt = mark.Position;
             tokens.Enqueue(new Token(tokenType));
         }
 
