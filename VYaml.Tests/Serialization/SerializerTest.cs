@@ -144,6 +144,43 @@ namespace VYaml.Tests.Serialization
         }
 
         [Test]
+        public void DeserializeMultipleDocuments_BareDocumentAfterDocumentEnd()
+        {
+            var yamlBytes = StringEncoding.Utf8.GetBytes("a: 1\n...\nb: 2\n...\n...\n- 3\n");
+            var documents = YamlSerializer.DeserializeMultipleDocuments<dynamic>(yamlBytes).ToArray();
+            Assert.That(documents.Length, Is.EqualTo(3));
+            Assert.That(documents[0]["a"], Is.EqualTo(1));
+            Assert.That(documents[1]["b"], Is.EqualTo(2));
+            Assert.That(documents[2][0], Is.EqualTo(3));
+        }
+
+        [Test]
+        public void DeserializeMultipleDocuments_CommentAfterDocumentEnd()
+        {
+            var yamlBytes = StringEncoding.Utf8.GetBytes("a: 1\n... # end\nb: 2\n");
+            var documents = YamlSerializer.DeserializeMultipleDocuments<dynamic>(yamlBytes).ToArray();
+            Assert.That(documents.Length, Is.EqualTo(2));
+            Assert.That(documents[1]["b"], Is.EqualTo(2));
+        }
+
+        [Test]
+        public void DeserializeMultipleDocuments_ContentAfterDocumentEndOnSameLine_Throws()
+        {
+            var yamlBytes = StringEncoding.Utf8.GetBytes("a: 1\n... b: 2\n");
+            Assert.Throws<YamlTokenizerException>(() => YamlSerializer.DeserializeMultipleDocuments<dynamic>(yamlBytes).ToArray());
+        }
+
+        [Test]
+        [TestCase("...\n")]
+        [TestCase("# comment\n...\n")]
+        [TestCase("...\n...\n")]
+        public void DeserializeMultipleDocuments_DocumentEndWithoutDocument(string yaml)
+        {
+            var documents = YamlSerializer.DeserializeMultipleDocuments<dynamic>(StringEncoding.Utf8.GetBytes(yaml)).ToArray();
+            Assert.That(documents, Is.Empty);
+        }
+
+        [Test]
         public void DeserializeHighDigitNumber()
         {
             var yamlBytes = StringEncoding.Utf8.GetBytes("id1: 8083928222794209684\n" +

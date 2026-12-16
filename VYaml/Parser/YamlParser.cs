@@ -432,12 +432,12 @@ namespace VYaml.Parser
 
         void ParseDocumentStart(bool implicitStarted)
         {
-            if (!implicitStarted)
+            // A bare document may start the stream or follow a document end marker `...`
+            // (YAML 1.2, 9.2), and extra `...` markers between documents are skipped.
+            while (tokenizer.CurrentTokenType == TokenType.DocumentEnd)
             {
-                while (tokenizer.CurrentTokenType == TokenType.DocumentEnd)
-                {
-                    tokenizer.Read();
-                }
+                tokenizer.Read();
+                implicitStarted = true;
             }
 
             switch (tokenizer.CurrentTokenType)
@@ -500,10 +500,10 @@ namespace VYaml.Parser
 
         void ParseDocumentEnd()
         {
-            // var _implicit = true;
+            var explicitEnd = false;
             if (CurrentTokenType == TokenType.DocumentEnd)
             {
-                // _implicit = false;
+                explicitEnd = true;
                 tokenizer.Read();
             }
 
@@ -511,7 +511,8 @@ namespace VYaml.Parser
             anchors.Clear();
 
             // TODO tag handling
-            currentState = ParseState.DocumentStart;
+            // After `...` the next document may be a bare one without `---`.
+            currentState = explicitEnd ? ParseState.ImplicitDocumentStart : ParseState.DocumentStart;
             CurrentEventType = ParseEventType.DocumentEnd;
         }
 

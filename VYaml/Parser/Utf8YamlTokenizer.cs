@@ -632,6 +632,21 @@ namespace VYaml.Parser
             RemoveSimpleKeyCandidate();
             simpleKeyAllowed = false;
             Advance(3);
+
+            // A document end marker may only be followed by a comment on its line (YAML 1.2, 9.1.4).
+            if (tokenType == TokenType.DocumentEnd)
+            {
+                while (YamlCodes.IsBlank(currentCode))
+                {
+                    Advance(1);
+                }
+                if (!reader.End && !YamlCodes.IsLineBreak(currentCode) && currentCode != YamlCodes.Comment)
+                {
+                    throw new YamlTokenizerException(in mark,
+                        "While scanning a document end marker, found unexpected content on the same line");
+                }
+            }
+
             tokens.Enqueue(new Token(tokenType));
         }
 
