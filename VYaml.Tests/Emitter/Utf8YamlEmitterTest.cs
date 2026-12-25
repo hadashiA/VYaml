@@ -3,6 +3,7 @@ using NUnit.Framework;
 using System;
 using VYaml.Emitter;
 using VYaml.Internal;
+using VYaml.Serialization;
 
 namespace VYaml.Tests.Emitter
 {
@@ -302,6 +303,80 @@ namespace VYaml.Tests.Emitter
             var emitter = CreateEmitter();
             emitter.WriteString(value);
             return ToString(in emitter);
+        }
+
+        [Test]
+        [TestCase("1.5", ExpectedResult = "\"1.5\"")]
+        [TestCase("1.10", ExpectedResult = "\"1.10\"")]
+        [TestCase("1e3", ExpectedResult = "\"1e3\"")]
+        [TestCase("+5", ExpectedResult = "\"+5\"")]
+        [TestCase("0x1F", ExpectedResult = "\"0x1F\"")]
+        [TestCase("0o17", ExpectedResult = "\"0o17\"")]
+        [TestCase("NaN", ExpectedResult = "\"NaN\"")]
+        [TestCase("1.2.3", ExpectedResult = "1.2.3")]
+        [TestCase("1d", ExpectedResult = "1d")]
+        [TestCase("0xyz", ExpectedResult = "0xyz")]
+        [TestCase("}", ExpectedResult = "\"}\"")]
+        [TestCase("\t", ExpectedResult = "\"\\t\"")]
+        [TestCase("aaa\tbbb", ExpectedResult = "aaa\tbbb")]
+        [TestCase("\n", ExpectedResult = "\"\\n\"")]
+        [TestCase("aaa\n", ExpectedResult = "\"aaa\\n\"")]
+        [TestCase("aaa\rbbb", ExpectedResult = "\"aaa\\rbbb\"")]
+        [TestCase("  aaa\nbbb", ExpectedResult = "\"  aaa\\nbbb\"")]
+        [TestCase("aaa\n\u0001", ExpectedResult = "\"aaa\\n\\u0001\"")]
+        [TestCase("\u000e", ExpectedResult = "\"\\u000e\"")]
+        public string WriteString_AutoStyleKeepsValue(string value)
+        {
+            var emitter = CreateEmitter();
+            emitter.WriteString(value);
+            var result = ToString(in emitter);
+
+            Assert.That(YamlSerializer.Deserialize<object>(StringEncoding.Utf8.GetBytes(result)), Is.EqualTo(value));
+            return result;
+        }
+
+        [Test]
+        public void WriteString_AutoMultiLinesInKeyAndFlow()
+        {
+            var emitter = CreateEmitter();
+            emitter.BeginMapping();
+            {
+                emitter.WriteString("aaa\nbbb");
+                emitter.BeginSequence(SequenceStyle.Flow);
+                {
+                    emitter.WriteString("ccc\nddd");
+                }
+                emitter.EndSequence();
+            }
+            emitter.EndMapping();
+
+            Assert.That(ToString(in emitter), Is.EqualTo("\"aaa\\nbbb\": [\"ccc\\nddd\"]\n"));
+        }
+
+        [Test]
+        public void WriteString_LiteralScalarInNestedSequence()
+        {
+            var emitter = CreateEmitter();
+            emitter.BeginSequence();
+            {
+                emitter.BeginSequence();
+                {
+                    emitter.WriteString("aaa\nbbb");
+                    emitter.WriteString("ccc\nddd");
+                }
+                emitter.EndSequence();
+            }
+            emitter.EndSequence();
+
+            Assert.That(ToString(in emitter), Is.EqualTo(
+                "-\n" +
+                "  - |-\n" +
+                "    aaa\n" +
+                "    bbb\n" +
+                "  - |-\n" +
+                "    ccc\n" +
+                "    ddd\n"
+            ));
         }
 
         [Test]
