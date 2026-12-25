@@ -12,15 +12,26 @@ namespace VYaml.Internal
         public readonly bool NeedsQuotes;
         public readonly bool IsReservedWord;
 
-        public EmitStringInfo(int lines, bool needsQuotes, bool isReservedWord)
+        /// <summary>
+        /// The value can only be written as a double quoted scalar.
+        /// </summary>
+        public readonly bool NeedsDoubleQuotes;
+
+        public EmitStringInfo(int lines, bool needsQuotes, bool isReservedWord, bool needsDoubleQuotes = false)
         {
             Lines = lines;
             NeedsQuotes = needsQuotes;
             IsReservedWord = isReservedWord;
+            NeedsDoubleQuotes = needsDoubleQuotes;
         }
 
         public ScalarStyle SuggestScalarStyle(YamlEmitOptions options)
         {
+            if (NeedsDoubleQuotes)
+            {
+                return ScalarStyle.DoubleQuoted;
+            }
+
             return Lines <= 1
                 ? NeedsQuotes
                     ? options.StringQuoteStyle
@@ -57,13 +68,18 @@ namespace VYaml.Internal
             var needsQuotes = isReservedWord ||
                               first == YamlCodes.Space ||
                               last == YamlCodes.Space ||
-                              first is '&' or '*' or '?' or '|' or '-' or '<' or '>' or '=' or '!' or '%' or '@' or '.';
+                              first is '&' or '*' or '?' or '|' or '-' or '<' or '>' or '=' or '!' or '%' or '@' or '.' ||
+                              IsNumber(value);
+
+            // Tabs at both ends of a plain scalar are not part of its content
+            var needsDoubleQuotes = first == '\t' || last == '\t';
 
             int numbers = 0;
 
             var lines = 1;
-            foreach (var ch in value)
+            for (var i = 0; i < value.Length; i++)
             {
+                var ch = value[i];
                 switch (ch)
                 {
                     case '0':
@@ -80,6 +96,7 @@ namespace VYaml.Internal
                         break;
                     case ':':
                     case '{':
+                    case '}':
                     case '[':
                     case ']':
                     case ',':
@@ -92,14 +109,52 @@ namespace VYaml.Internal
                     case '\n':
                         lines++;
                         break;
+                    case '\t':
+                        break;
+                    case '\r':
+                        // A line break other than \r\n can't be preserved in a plain or literal scalar
+                        if (i + 1 >= value.Length || value[i + 1] != '\n')
+                        {
+                            needsDoubleQuotes = true;
+                        }
+                        break;
+                    case '\x7F':
+                    case '\x85':
+                    case '\x2028':
+                    case '\x2029':
+                    case '\xFEFF':
+                        needsDoubleQuotes = true;
+                        break;
+                    default:
+                        if (ch < ' ')
+                        {
+                            needsDoubleQuotes = true;
+                        }
+                        break;
+                }
+            }
+
+            if (lines > 1)
+            {
+                // The indentation of a literal scalar is detected from its first non-empty line
+                var firstNonLineBreak = value.TrimStart("\r\n".AsSpan());
+                if (firstNonLineBreak.IsEmpty || firstNonLineBreak[0] is ' ' or '\t')
+                {
+                    needsDoubleQuotes = true;
                 }
             }
 
             if (last == '\n')
             {
                 lines--;
+
+                // A single line is not written as a literal scalar, so its line break has to be escaped
+                if (lines <= 1)
+                {
+                    needsDoubleQuotes = true;
+                }
             }
-            return new EmitStringInfo(lines, needsQuotes || numbers == value.Length, isReservedWord);
+            return new EmitStringInfo(lines, needsQuotes || numbers == value.Length, isReservedWord, needsDoubleQuotes);
         }
 
         internal static StringBuilder BuildLiteralScalar(ReadOnlySpan<char> originalValue, int indentCharCount)
@@ -165,22 +220,22 @@ namespace VYaml.Internal
                         stringBuilder.Append("\\0");
                         break;
                     case '\x1':
-                        stringBuilder.Append("\\1");
+                        stringBuilder.Append("\\u0001");
                         break;
                     case '\x2':
-                        stringBuilder.Append("\\2");
+                        stringBuilder.Append("\\u0002");
                         break;
                     case '\x3':
-                        stringBuilder.Append("\\3");
+                        stringBuilder.Append("\\u0003");
                         break;
                     case '\x4':
-                        stringBuilder.Append("\\4");
+                        stringBuilder.Append("\\u0004");
                         break;
                     case '\x5':
-                        stringBuilder.Append("\\5");
+                        stringBuilder.Append("\\u0005");
                         break;
                     case '\x6':
-                        stringBuilder.Append("\\6");
+                        stringBuilder.Append("\\u0006");
                         break;
                     case '\x7':
                         stringBuilder.Append("\\a");
@@ -204,7 +259,7 @@ namespace VYaml.Internal
                         stringBuilder.Append("\\r");
                         break;
                     case '\xE':
-                        stringBuilder.Append("\\r");
+                        stringBuilder.Append("\\u000e");
                         break;
                     case '\x5C':
                         stringBuilder.Append("\\\\");
@@ -275,6 +330,9 @@ namespace VYaml.Internal
                     case '\x7F':
                         stringBuilder.Append("\\u007F");
                         break;
+                    case '\xFEFF':
+                        stringBuilder.Append("\\uFEFF");
+                        break;
                     default:
                         stringBuilder.Append(ch);
                         break;
@@ -316,6 +374,79 @@ namespace VYaml.Internal
                     break;
             }
             return false;
+        }
+
+        /// <summary>
+        /// Whether the value, written as a plain scalar, would be read as a number.
+        /// Values that start with '-' or '.' are always quoted and don't need to be handled here.
+        /// </summary>
+        static bool IsNumber(ReadOnlySpan<char> value)
+        {
+            if (value[0] == '+')
+            {
+                value = value[1..];
+            }
+            else if (value.StartsWith("0x".AsSpan()))
+            {
+                return IsAllDigits(value[2..], 16);
+            }
+            else if (value.StartsWith("0o".AsSpan()))
+            {
+                return IsAllDigits(value[2..], 8);
+            }
+
+            if (value.Equals("infinity".AsSpan(), StringComparison.OrdinalIgnoreCase) ||
+                value.Equals("nan".AsSpan(), StringComparison.OrdinalIgnoreCase) ||
+                value.Equals(".inf".AsSpan(), StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            var exponent = value.IndexOfAny('e', 'E');
+            if (exponent >= 0)
+            {
+                var exponentDigits = value[(exponent + 1)..];
+                if (!exponentDigits.IsEmpty && exponentDigits[0] is '+' or '-')
+                {
+                    exponentDigits = exponentDigits[1..];
+                }
+                if (!IsAllDigits(exponentDigits, 10))
+                {
+                    return false;
+                }
+                value = value[..exponent];
+            }
+
+            var point = value.IndexOf('.');
+            if (point < 0)
+            {
+                return IsAllDigits(value, 10);
+            }
+
+            var integer = value[..point];
+            var fraction = value[(point + 1)..];
+            return (!integer.IsEmpty || !fraction.IsEmpty) &&
+                   (integer.IsEmpty || IsAllDigits(integer, 10)) &&
+                   (fraction.IsEmpty || IsAllDigits(fraction, 10));
+        }
+
+        static bool IsAllDigits(ReadOnlySpan<char> value, int radix)
+        {
+            foreach (var ch in value)
+            {
+                var digit = ch switch
+                {
+                    >= '0' and <= '9' => ch - '0',
+                    >= 'a' and <= 'f' => ch - 'a' + 10,
+                    >= 'A' and <= 'F' => ch - 'A' + 10,
+                    _ => int.MaxValue,
+                };
+                if (digit >= radix)
+                {
+                    return false;
+                }
+            }
+            return !value.IsEmpty;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

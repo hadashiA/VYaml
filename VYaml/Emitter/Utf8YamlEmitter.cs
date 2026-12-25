@@ -631,6 +631,16 @@ namespace VYaml.Emitter
             {
                 var analyzeInfo = EmitStringAnalyzer.Analyze(value);
                 style = analyzeInfo.SuggestScalarStyle(options);
+
+                // Literal scalars are allowed neither as implicit keys nor in flow collections
+                if (style == ScalarStyle.Literal &&
+                    CurrentState is EmitState.BlockMappingKey or
+                        EmitState.FlowSequenceEntry or
+                        EmitState.FlowMappingKey or
+                        EmitState.FlowMappingValue)
+                {
+                    style = ScalarStyle.DoubleQuoted;
+                }
             }
 
             switch (style)
@@ -672,7 +682,16 @@ namespace VYaml.Emitter
 
         void WriteLiteralScalar(ReadOnlySpan<char> value)
         {
-            var indentCharCount = (currentIndentLevel + 1) * options.IndentWidth;
+            var indentLevel = currentIndentLevel + 1;
+            if (CurrentState == EmitState.BlockSequenceEntry &&
+                PreviousState == EmitState.BlockSequenceEntry &&
+                IsFirstElement)
+            {
+                // The entry header of a nested sequence increases the indent when it is written in BeginScalar
+                indentLevel++;
+            }
+
+            var indentCharCount = indentLevel * options.IndentWidth;
             var scalarStringBuilt = EmitStringAnalyzer.BuildLiteralScalar(value, indentCharCount);
             var scalarChars = stringBuffer.AsSpan(scalarStringBuilt.Length);
             scalarStringBuilt.CopyTo(0, scalarChars, scalarStringBuilt.Length);
